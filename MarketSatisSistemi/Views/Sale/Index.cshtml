@@ -1,0 +1,171 @@
+﻿@{
+    ViewData["Title"] = "Kassa Ekranı";
+    var products = ViewBag.Products as List<MarketSatisSistemi.Models.Product>;
+}
+
+<div class="container-fluid mt-4">
+    @if (TempData["Success"] != null)
+    {
+        <div class="alert alert-success alert-dismissible fade show"><i class="bi bi-check-circle-fill"></i> @TempData["Success"] <button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>
+    }
+    @if (TempData["Error"] != null)
+    {
+        <div class="alert alert-danger alert-dismissible fade show"><i class="bi bi-exclamation-triangle-fill"></i> @TempData["Error"] <button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>
+    }
+
+    <div class="row g-4">
+        <div class="col-md-5">
+            <div class="card shadow-lg border-0 rounded-4" style="background-color: #1e1e1e;">
+                <div class="card-header bg-primary text-white py-3 rounded-top-4">
+                    <h5 class="fw-bold mb-0"><i class="bi bi-search"></i> Məhsul Seçimi</h5>
+                </div>
+                <div class="card-body p-4">
+                    <div class="mb-4">
+                        <label class="form-label text-light fw-bold">Məhsullar (Stokdakılar)</label>
+                        <select id="productSelect" class="form-select form-select-lg bg-dark text-light border-secondary">
+                            <option value="">-- Məhsul Seç --</option>
+                            @foreach (var p in products)
+                            {
+                                <option value="@p.Id" data-name="@p.Name" data-price="@p.Price" data-stock="@p.Stock">
+                                    @p.Name - @p.Price ₼ (Stok: @p.Stock)
+                                </option>
+                            }
+                        </select>
+                    </div>
+
+                    <div class="mb-4">
+                        <label class="form-label text-light fw-bold">Miqdar (Ədəd)</label>
+                        <input type="number" id="quantityInput" class="form-control form-control-lg bg-dark text-light border-secondary" value="1" min="1" />
+                    </div>
+
+                    <button type="button" onclick="addToCart()" class="btn btn-primary btn-lg w-100 fw-bold shadow">
+                        <i class="bi bi-cart-plus"></i> Səbətə Əlavə Et
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-7">
+            <div class="card shadow-lg border-0 rounded-4" style="background-color: #1e1e1e;">
+                <div class="card-header bg-success text-white py-3 rounded-top-4 d-flex justify-content-between align-items-center">
+                    <h5 class="fw-bold mb-0"><i class="bi bi-cart4"></i> Alış-veriş Səbəti</h5>
+                    <h5 class="fw-bold mb-0 text-warning" id="grandTotalText">Yekun: 0.00 ₼</h5>
+                </div>
+                <div class="card-body p-0">
+                    <table class="table table-dark table-hover table-borderless mb-0 align-middle">
+                        <thead style="background-color: #000;">
+                            <tr>
+                                <th class="py-3 ps-3">Məhsul</th>
+                                <th class="py-3">Qiymət</th>
+                                <th class="py-3">Say</th>
+                                <th class="py-3">Cəmi</th>
+                                <th class="py-3 pe-3 text-end">Sil</th>
+                            </tr>
+                        </thead>
+                        <tbody id="cartTableBody">
+                            <tr><td colspan="5" class="text-center py-4 text-muted">Səbət boşdur.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="card-footer border-0 p-3" style="background-color: #1e1e1e;">
+
+                    <form asp-action="ProcessSale" method="post" id="checkoutForm" onsubmit="confirmAction(event, this, 'Satışı tamamlamaq istədiyinizə əminsiniz?', 'Bəli, Tamamla!', 'success')">
+                        <div id="hiddenInputsContainer"></div> <button type="submit" id="checkoutBtn" class="btn btn-success btn-lg w-100 fw-bold shadow" disabled>
+                        <i class="bi bi-receipt"></i> <span id="btnTotalText">0.00 ₼</span> - SATIŞI TAMAMLA
+                    </button>
+                </form>
+
+            </div>
+        </div>
+    </div>
+</div>
+</div>
+
+@section Scripts {
+    <script>
+        let cartItems = [];
+
+        function addToCart() {
+            const select = document.getElementById("productSelect");
+            const qtyInput = document.getElementById("quantityInput");
+
+            if (select.value === "") return alert("Zəhmət olmasa məhsul seçin!");
+
+            const selectedOption = select.options[select.selectedIndex];
+            const id = selectedOption.value;
+            const name = selectedOption.getAttribute("data-name");
+            const price = parseFloat(selectedOption.getAttribute("data-price"));
+            const maxStock = parseInt(selectedOption.getAttribute("data-stock"));
+            let qty = parseInt(qtyInput.value);
+
+            if (qty <= 0) return alert("Miqdar 0-dan böyük olmalıdır!");
+            if (qty > maxStock) return alert("Anbarda kifayət qədər məhsul yoxdur! Maksimum: " + maxStock);
+
+            // Əgər məhsul artıq səbətdə varsa, sadəcə sayını artırırıq
+            const existingItem = cartItems.find(x => x.id === id);
+            if (existingItem) {
+                if (existingItem.qty + qty > maxStock) return alert("Səbətdəki və indiki istədiyiniz say anbardakından çoxdur!");
+                existingItem.qty += qty;
+            } else {
+                cartItems.push({ id, name, price, qty });
+            }
+
+            // Seçimləri sıfırlayırıq
+            select.value = "";
+            qtyInput.value = "1";
+
+            updateCartUI();
+        }
+
+        function removeFromCart(id) {
+            cartItems = cartItems.filter(x => x.id !== id);
+            updateCartUI();
+        }
+
+        function updateCartUI() {
+            const tbody = document.getElementById("cartTableBody");
+            const hiddenContainer = document.getElementById("hiddenInputsContainer");
+            const checkoutBtn = document.getElementById("checkoutBtn");
+            let grandTotal = 0;
+
+            tbody.innerHTML = "";
+            hiddenContainer.innerHTML = "";
+
+            if (cartItems.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="5" class="text-center py-4 text-muted">Səbət boşdur.</td></tr>';
+                document.getElementById("grandTotalText").innerText = "Yekun: 0.00 ₼";
+                document.getElementById("btnTotalText").innerText = "0.00 ₼";
+                checkoutBtn.disabled = true;
+                return;
+            }
+
+            checkoutBtn.disabled = false;
+
+            cartItems.forEach((item, index) => {
+                const total = item.price * item.qty;
+                grandTotal += total;
+
+                // Cədvələ sətir əlavə edirik
+                tbody.innerHTML += `
+                    <tr class="border-bottom border-secondary">
+                        <td class="ps-3 fw-bold text-light">${item.name}</td>
+                        <td class="text-success">${item.price.toFixed(2)} ₼</td>
+                        <td><span class="badge bg-secondary fs-6">${item.qty} ədəd</span></td>
+                        <td class="fw-bold text-warning">${total.toFixed(2)} ₼</td>
+                        <td class="pe-3 text-end"><button type="button" class="btn btn-sm btn-danger" onclick="removeFromCart('${item.id}')"><i class="bi bi-trash"></i></button></td>
+                    </tr>
+                `;
+
+                // Backend-ə göndərmək üçün gizli inputlar yaradırıq
+                hiddenContainer.innerHTML += `
+                    <input type="hidden" name="productIds" value="${item.id}" />
+                    <input type="hidden" name="quantities" value="${item.qty}" />
+                `;
+            });
+
+            const totalFormatted = grandTotal.toFixed(2) + " ₼";
+            document.getElementById("grandTotalText").innerText = "Yekun: " + totalFormatted;
+            document.getElementById("btnTotalText").innerText = totalFormatted;
+        }
+    </script>
+}

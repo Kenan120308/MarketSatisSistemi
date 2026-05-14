@@ -1,0 +1,93 @@
+﻿@model List<MarketSatisSistemi.Models.Product>
+
+@{
+    ViewData["Title"] = "Məhsullar";
+}
+
+<div class="container mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2 class="text-warning fw-bold"><i class="bi bi-box-seam"></i> Anbardakı Məhsullar</h2>
+        <a asp-action="Create" class="btn btn-warning fw-bold text-dark shadow">
+            <i class="bi bi-plus-lg"></i> Yeni Məhsul Əlavə Et
+        </a>
+    </div>
+
+    <div class="card shadow-lg rounded-3">
+        <div class="card-body p-0">
+            <table class="table table-dark table-hover table-borderless mb-0 align-middle">
+                <thead style="background-color: #000;">
+                    <tr>
+                        <th class="py-3 ps-4">İD</th>
+                        <th class="py-3">Məhsul Adı</th>
+                        <th class="py-3">Qiymət</th>
+                        <th class="py-3">Stok</th>
+                        <th class="py-3">Tarix</th>
+                        <th class="py-3 text-end pe-4">Əməliyyatlar (Admin)</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in Model)
+                    {
+                        var today = DateTime.Now;
+                        var daysLeft = (item.ExpirationDate - today).TotalDays;
+
+                        <tr class="border-bottom border-secondary">
+                            <td class="ps-4 text-secondary">#@item.Id</td>
+                            <td class="fw-bold fs-5 text-light">@item.Name</td>
+                            <td class="text-success fw-bold fs-5">@item.Price ₼</td>
+                            <td>
+                                @if (item.Stock == 0)
+                                {
+                                    <span class="badge bg-danger">Bitib</span>
+                                }
+                                else if (item.Stock <= 15)
+                                {
+
+                                    <span class="badge bg-warning text-dark">Cəmi @item.Stock qalıb</span>
+                                }
+                                else
+                                {
+
+                                    <span class="badge bg-success">@item.Stock ədəd</span>
+                                }
+                            </td>
+                            <td>
+                                @if (daysLeft < 0)
+                                {
+                                    <span class="text-danger fw-bold">Vaxtı keçib</span>
+                                }
+                                else if (daysLeft <= 10)
+                                {
+
+                                    <span class="text-warning fw-bold">Yaxınlaşır</span>
+                                }
+                                else
+                                {
+
+                                    <span class="text-light">@item.ExpirationDate.ToString("dd.MM.yyyy")</span>
+                                }
+                            </td>
+                            <td class="text-end pe-4">
+                                <div class="d-flex justify-content-end align-items-center gap-2">
+
+                                    <!-- Sürətli Stok Artırma -->
+                                    <form asp-action="AddStock" method="post" class="d-flex align-items-center mb-0" onsubmit="confirmAction(event, this, 'Stoku artırmaq istədiyinizə əminsiniz?', 'Bəli, Artır', 'info')">
+                                        <input type="hidden" name="id" value="@item.Id" />
+                                        <input type="number" name="addedAmount" class="form-control form-control-sm bg-dark text-light border-secondary" style="width: 70px;" min="1" placeholder="Say" required />
+                                        <button type="submit" class="btn btn-sm btn-success ms-1" title="Stoka Əlavə Et"><i class="bi bi-plus-circle"></i></button>
+                                    </form>
+
+                                    <!-- Redaktə Düyməsi -->
+                                    <a asp-action="Edit" asp-route-id="@item.Id" class="btn btn-sm btn-outline-info" title="Redaktə"><i class="bi bi-pencil-square"></i></a>
+
+                                    <!-- YENİ: VİZUAL XƏBƏRDARLIQLI SİLMƏ DÜYMƏSİ -->
+                                    <a asp-action="Delete" asp-route-id="@item.Id" class="btn btn-sm btn-outline-danger" onclick="confirmLink(event, this.href, 'Məhsulu tamamilə silmək istədiyinizə əminsiniz?', 'Bəli, Sil!');" title="Sil"><i class="bi bi-trash"></i></a>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
